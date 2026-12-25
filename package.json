@@ -1,0 +1,42 @@
+{
+  "name": "partygamefriends",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "author": "HAWAWAIEE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HAWAWAIEE/PartyGameFriends.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "@pokertools/engine": "2.1.2",
+    "@pokertools/evaluator": "2.1.2",
+    "jsqr": "1.4.0",
+    "qrcode-generator": "2.0.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@roamhq/wrtc": "0.10.0",
+    "@types/jsdom": "30.0.0",
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "jsdom": "31.3.0",
+    "typescript": "7.1.2",
+    "wrangler": "4.177.0",
+    "ws": "8.23.4"
+  },
+  "scripts": {
+    "check": "tsc -p . && tsc -p tsconfig.worker.json",
+    "test": "node --test test/*.test.ts",
+    "build": "node scripts/build.ts",
+    "dev": "npm run build && wrangler dev --var LOCAL_OPEN:yes",
+    "deploy": "npm run build && wrangler deploy",
+    "test:near": "node --test test/near.test.ts test/near-screen.test.ts test/near-file.test.ts",
+    "check:online": "npm run build && node scripts/online-check.ts"
+  }
+}

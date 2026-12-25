@@ -1,0 +1,35 @@
+/* 둘러앉은 테이블. 카드 게임이 모두 같이 쓴다 */
+.felt { position: relative; min-height: 330px; container-type: size; }
+.felt::before { content: ''; position: absolute; inset: 7% 8% 5%; border-radius: 46% / 40%; background: radial-gradient(ellipse at 50% 38%, #6b263b, var(--felt) 62%); border: 8px solid var(--felt-edge); box-shadow: 0 10px 0 #1c0710, inset 0 0 0 2px #0003; }
+.pod { position: absolute; width: 92px; transform: translate(-50%, -50%); text-align: center; z-index: 1; }
+/* 상대가 여섯이나 일곱일 때 */
+.pod.mid { top: 47%; } .pod.north.west { left: 30%; } .pod.north.east { left: 70%; } .n7 .pod.north.west { left: max(50px, 15%); } .n7 .pod.north.east { left: min(100% - 50px, 85%); }
+.crowd .say { max-width: 184px; font-size: 15px; } .crowd .pod.low { top: 84%; } .crowd .middle { gap: 5px; }
+.pod.left { left: max(50px, 13%); } .pod.right { left: min(100% - 50px, 87%); } .pod.high { top: 25%; } .pod.low { top: 80%; }
+.pod.north, .pod.south { left: 50%; transform: translateX(-50%); } .pod.north { top: 2px; } .pod.south { bottom: 2px; }
+.pod .box { position: relative; padding: 5px 6px 6px; border-radius: 12px; background: var(--pod); border: 2px solid transparent; }
+.pod .name { display: flex; justify-content: center; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.pod .name span { overflow: hidden; text-overflow: ellipsis; }
+.pod .name em { font-style: normal; font-size: 13px; color: var(--soft); }
+.pod .stack { font-weight: 700; font-size: 16px; line-height: 1.2; }
+.pod .did { min-height: 20px; font-size: 13px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pod .did.hot { color: var(--lamp); font-weight: 700; }
+.pod.turn .box { border-color: var(--lamp); }
+.pod.out .box, .pod.out .cards { opacity: .5; }
+.pod .card.made { box-shadow: 0 0 0 2px var(--lamp), 0 2px 5px #0008; }
+.pod .cards { display: flex; justify-content: center; height: 30px; margin-bottom: -8px; }
+.pod .cards .card { --w: 24px; } .pod .cards .card + .card { margin-left: -9px; }
+.pod .cards.open { height: 44px; margin-bottom: -2px; position: relative; z-index: 2; }
+.pod .cards.open .card { --w: 31px; } .pod .cards.open.two .card + .card { margin-left: 3px; }
+.middle { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); width: 100%; display: grid; justify-items: center; gap: 8px; }
+.say { max-width: 218px; text-align: center; font-weight: 700; line-height: 1.35; text-wrap: balance; } .say small { display: block; font-weight: 500; font-size: 14px; color: var(--soft); }
+.me .hand { display: flex; gap: 6px; min-height: calc(var(--big) * 1.4); --big: clamp(60px, 19vw, 88px); }
+.me .hand .card { --w: var(--big); }
+.me .hand.five { --big: clamp(52px, 17.2vw, 84px); }
+.me.out .hand { opacity: .45; }
+.me .hand button.card { min-height: 0; padding: 0; transition: transform .12s, translate .09s; }
+.me .hand button.card[aria-pressed=true] { transform: translateY(-12px); box-shadow: 0 0 0 3px var(--h), 0 8px 14px #0009; }
+@container (max-height: 400px) { .pod .name { font-size: 13px; line-height: 1.25; } .pod .did { min-height: 17px; line-height: 1.3; } .pod.high { top: 23%; } .pod.low { top: 82%; } .middle { gap: 4px; } .say { font-size: 14px; line-height: 1.25; } .say small { font-size: 13px; } }
+@media (max-height: 700px) { .me .hand { --big: clamp(52px, 15vw, 70px); } .me .hand.five { --big: clamp(48px, 15vw, 66px); } .felt { min-height: 290px; } }
+@media (min-width: 700px) { .pod { width: 124px; } .felt::before { inset: 9% 9% 7%; } .say { max-width: 340px; font-size: 18px; } }
+.bar .row.mid { justify-content: center; } .bar .row.mid > * { flex: 0 1 220px; }

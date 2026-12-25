@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "partygamefriends",
+  "main": "src/app/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "alias": { "crypto": "./src/core/host/cloudflare/no-node-crypto.ts" },
+  "assets": { "directory": "./dist/site", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*", "/ws/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // 값은 여기 적지 않는다. npx wrangler secret put ROOM_KEY 로 Cloudflare에만 넣는다. 없으면 배포가 멈춘다
+  "secrets": { "required": ["ROOM_KEY"] },
+  "observability": { "enabled": true }
+}

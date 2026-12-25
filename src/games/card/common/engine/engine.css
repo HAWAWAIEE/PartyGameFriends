@@ -1,0 +1,10 @@
+/* 카드 엔진: 끄는 카드, 나는 카드, 놓는 자리 */
+#cardfx { position: fixed; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
+[data-grip] { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.game .card { transition: translate .09s ease-out; } .card.touched { z-index: 2; box-shadow: 0 0 0 2.5px var(--lamp), 0 8px 12px #0009; }
+.game .card.now { transition: none; } .card.lent { opacity: .22; } .card.landing { visibility: hidden; }
+.card.ghost { position: absolute; left: 0; top: 0; will-change: transform; box-shadow: 0 0 0 2px var(--lamp), 0 16px 20px #000a; }
+.flying { position: absolute; width: 0; height: 0; will-change: transform; } .flying .card { --w: inherit; position: absolute; left: calc(var(--w) / -2); top: calc(var(--w) * -.7); }
+/* 놓는 자리. 끄는 동안만 보인다 */
+.goal { outline: 2.5px dashed var(--lamp); outline-offset: 5px; border-radius: 12px; } .goal.over { outline-style: solid; background: #ffd27a2b; } .card.goal.over { box-shadow: 0 0 18px 6px #ffd27a99; }
+#me.goal { outline-offset: -3px; }

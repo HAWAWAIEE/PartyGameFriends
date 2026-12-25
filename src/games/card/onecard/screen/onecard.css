@@ -1,0 +1,10 @@
+/* 원카드 */
+.piles { display: flex; align-items: center; justify-content: center; gap: 14px; } .piles .card { --w: clamp(50px, 15vw, 72px); } .piles button.card { min-height: 0; padding: 0; }
+.crowd .piles { gap: 6px; } .crowd .piles .card { --w: 44px; } .way { width: 24px; color: var(--soft); } .crowd .way { width: 18px; } .crowd .way .icon { width: 18px; }
+.pile { position: relative; } .pile .below { position: absolute; inset: 0; transform: rotate(-7deg); } .deck { position: relative; } .deck .card { box-shadow: inset 0 0 0 2px var(--card), 2px 2px 0 #94324b, 4px 4px 0 #6d2337, 0 6px 8px #0007; } .deck button.card { outline: 2px solid var(--lamp); outline-offset: 2px; }
+.deck small { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); padding: 0 7px; border-radius: 9px; background: var(--pod); font-size: 13px; font-weight: 700; }
+.mark { font-size: 24px; line-height: 1; padding: 2px 7px; border-radius: 8px; background: var(--card); } .mark.s { color: var(--s); } .mark.h { color: var(--h); } .mark.d { color: var(--d); } .mark.c { color: var(--c); }
+.say.debt { font-size: 24px; color: var(--lamp); } .row.suits button { padding: 0 6px; } .row.suits button:not(.quiet) { background: var(--card); } .suits .mark { font-size: 30px; }
+.shout { position: absolute; right: 12px; bottom: 10px; z-index: 4; min-height: 60px; padding: 0 22px; border-radius: 30px; background: var(--h); color: #fff; font-family: Jua, sans-serif; font-weight: 400; font-size: 24px; box-shadow: 0 5px 0 #7d0f19, 0 10px 16px #0008; animation: rise .16s ease-out; }
+.pod.first .box { background: var(--lamp); color: #2a1604; } .pod.first .box * { color: inherit; } .spread .card.picked { box-shadow: 0 0 0 3px var(--lamp), 0 8px 14px #0009; }
+.does li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); } .does .card { --w: 32px; } .does span { color: var(--soft); word-break: keep-all; } .does b { color: var(--ink); margin-right: 6px; }

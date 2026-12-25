@@ -1,0 +1,7 @@
+/* 도둑잡기 */
+.from { width: min(76%, 380px); } .from .spread { --w: clamp(38px, 11.5vw, 58px); padding-top: 12px; } .from.mine .card.back { box-shadow: inset 0 0 0 2px var(--card), 0 0 0 2px var(--lamp), 0 2px 5px #0007; }
+.n1 .from, .n2 .from, .n3 .from { width: min(92%, 440px); } .crowd .from { width: 48%; } .crowd .from .spread { --w: 34px; }
+.pair { display: flex; gap: 4px; } .pair .card { --w: 30px; } .crowd .pair .card { --w: 26px; }
+.g-oldmaid .middle { gap: 6px; } .g-oldmaid .middle > .card { --w: 62px; } .pod.thief .box { background: var(--card); color: #2a1604; } .pod.thief .box * { color: inherit; }
+.g-oldmaid .info .mini .card { --w: 22px; } .gapw { width: 14px; }
+@container (max-height: 400px) { .from .spread { --w: 38px; padding-top: 10px; } .n4 .pair, .n5 .pair, .n6 .pair, .n7 .pair { display: none; } }
