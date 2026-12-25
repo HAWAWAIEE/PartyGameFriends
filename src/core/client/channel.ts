@@ -1,6 +1,6 @@
 // 화면이 방과 이야기하는 통로. 혼자 할 때와 함께 할 때가 화면에서는 똑같이 보인다.
 import { PROTOCOL, type ClientCommand, type CloseReason, type Games, type LiveUp, type RoomDoor, type RoomSetup, type ServerMessage, type SignUp } from '../contracts/index.ts';
-import { memoryRoom, nearGuest, nearHost, readNearCode } from '../host/index.ts';
+import { memoryRoom, nearGuest, nearHost, roomOfCode } from '../host/index.ts';
 import { store } from '../screen/index.ts';
 
 export interface Link { member: string; secret: string }
@@ -29,20 +29,20 @@ export async function openSolo(games: Games, h: Handlers, fresh: RoomSetup | nul
 const stayAwake = () => { try { void navigator.locks.request('stay-awake', () => new Promise(() => {})); } catch { /* 없는 브라우저 */ } };
 export const nearSaved = () => store.get('near') !== null && store.json('nearLink') !== null;
 export const forgetNear = () => store.set('near', null);
-export interface NearRoom extends Channel { call(): Promise<string>; answer(code: string): Promise<'ok' | 'old' | 'bad'> }
-export async function openNear(games: Games, h: Handlers, fresh: RoomSetup | null, arrived: () => void): Promise<NearRoom> {
-  const r = await nearHost({ games, shelf: { get: () => store.get('near'), set: t => store.set('near', t) }, device: deviceKey(), fresh, saved: store.json<{ link: Link; room: string }>('nearLink'), message: h.message, closed: h.closed, arrived });
-  if (fresh) store.set('nearLink', JSON.stringify({ link: r.link, room: r.room })); stayAwake(); const shown = pauseWhenHidden(r.pause);
+export interface NearRoom extends Channel { ticket: string; call(): Promise<string>; answer(code: string): Promise<'ok' | 'old' | 'bad'> }
+export async function openNear(games: Games, h: Handlers, fresh: RoomSetup | null, arrived: () => void, open: (yes: boolean) => void): Promise<NearRoom> {
+  const r = await nearHost({ games, shelf: { get: () => store.get('near'), set: t => store.set('near', t) }, device: deviceKey(), fresh, saved: store.json<{ link: Link; room: string; key?: string }>('nearLink'), message: h.message, closed: h.closed, arrived, open });
+  store.set('nearLink', JSON.stringify({ link: r.link, room: r.room, key: r.key })); stayAwake(); const shown = pauseWhenHidden(yes => { r.pause(yes); if (!yes) r.wake(); });
   return { ...r, stop: () => { shown(); r.stop(); } };
 }
 /** code: 방장의 QR에 든 글. 우리 것이 아니면 null */
-export async function joinNear(h: Handlers, code: string, name: string): Promise<(Channel & { answer: string }) | null> {
-  const room = readNearCode(code)?.room; if (!room) return null;
+export async function joinNear(h: Handlers, code: string, name: string): Promise<(Channel & { answer: string | null }) | null> {
+  const room = roomOfCode(code); if (!room) return null;
   const g = await nearGuest({ offer: code, name, device: deviceKey(), pass: store.json<Link>(`near.${room}`), seated: p => store.set(`near.${room}`, JSON.stringify(p)), message: h.message, closed: h.closed, online: h.online, full: () => h.message({ type: 'error', code: 'FULL' }) });
-  if (g) stayAwake(); return g;
+  if (!g) return null; stayAwake(); const shown = pauseWhenHidden(yes => { if (!yes) g.wake(); }); return { ...g, stop: () => { shown(); g.stop(); } };
 }
 /** 전에 들어갔던 방의 QR인지. 그러면 이름을 다시 묻지 않는다 */
-export const knowsNear = (code: string) => { const room = readNearCode(code)?.room; return !!room && store.get(`near.${room}`) !== null; };
+export const knowsNear = (code: string) => { const room = roomOfCode(code); return !!room && store.get(`near.${room}`) !== null; };
 
 // ---------- 친구 방 ----------
 export function openRoom(roomId: string, link: Link, h: Handlers): Channel {

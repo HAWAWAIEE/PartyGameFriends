@@ -5,11 +5,16 @@ import { policy } from '../../policy/index.ts';
 import { memoryRoom, type LocalConn, type Shelf } from '../memory.ts';
 import { answerLine, Cable, offerLine, randomHex, type MakeRtc } from './cable.ts';
 import { unpack } from './code.ts';
+import { guestDoor, hostDoor, newKey, readTicket, writeTicket } from './door.ts';
+import { brokers, type OpenPost } from './post.ts';
 
 export type { MakeRtc } from './cable.ts';
-export { unpack as readNearCode } from './code.ts';
+export type { OpenPost, Post } from './post.ts';
+/** 초대에 적힌 방. 링크 하나로 들어오는 것과, 손으로 잇는 QR 둘 다 읽는다 */
+export const roomOfCode = (code: string): string | null => (readTicket(code) ?? unpack(code))?.room ?? null;
 const P = policy.near;
 /** 같은 와이파이 안에서만 잇는다. 바깥 서버에 물어보지 않는다 */
+const publicPost = brokers(P.posts);
 const browserRtc: MakeRtc = () => new RTCPeerConnection({ iceServers: [] });
 /** 화면이 뒤로 가도 느려지지 않는 째깍이. 일반 타이머는 뒤로 간 화면에서 1초에 한 번, 나중에는 1분에 한 번만 울린다 */
 function ticker(f: () => void): () => void {
@@ -20,7 +25,11 @@ function ticker(f: () => void): () => void {
 }
 
 export interface NearHost {
-  link: Pass; room: string;
+  link: Pass; room: string; key: string;
+  /** 누구든 이것 하나로 들어온다 */
+  ticket: string;
+  /** 화면이 돌아왔을 때 */
+  wake(): void;
   send(c: ClientCommand | LiveUp | SignUp): void;
   /** 화면이 가려지거나 돌아왔을 때. 실시간 게임이 멈췄다 이어진다 */
   pause(yes: boolean): void;
@@ -33,15 +42,17 @@ export interface NearHost {
 interface HostOptions {
   games: Games; shelf: Shelf; device: string; make?: MakeRtc; tick?: (f: () => void) => () => void;
   /** 새로 만들기. 없으면 저장된 방을 link로 이어 연다 */
-  fresh: RoomSetup | null; saved: { link: Pass; room: string } | null;
+  fresh: RoomSetup | null; saved: { link: Pass; room: string; key?: string } | null; post?: OpenPost;
   message(m: ServerMessage): void; closed(r: CloseReason): void; arrived(): void;
+  /** 링크로 바로 들어올 수 있는지 */
+  open?(yes: boolean): void;
 }
 export async function nearHost(o: HostOptions): Promise<NearHost> {
   const make = o.make ?? browserRtc; let slept = 0, last = Date.now();
   /** 이 화면이 잠들어 있던 시간은 셈에서 뺀다. 깨어나자마자 남의 차례가 시간 초과로 접히지 않게 */
   const now = () => { const t = Date.now(), gap = t - last; if (gap > P.sleptMs) slept += gap - P.tickMs; last = t; return t - slept; };
   if (o.fresh) o.shelf.set(null);
-  const table = memoryRoom({ games: o.games, shelf: o.shelf, timers: false, liveTimers: true, now, liveNow: Date.now }), room = o.saved?.room ?? randomHex(4);
+  const table = memoryRoom({ games: o.games, shelf: o.shelf, timers: false, liveTimers: true, now, liveNow: Date.now }), room = o.saved?.room ?? randomHex(4), key = o.saved?.key ?? newKey();
   const link = o.fresh ? await table.host.create({ roomId: room, ...o.fresh }) : o.saved!.link;
   const guests = new Set<{ cable: Cable; conn: LocalConn | null; member: string | null }>(), asked: { name: string; give(p: Pass | null): void }[] = [];
   const calls = new Map<string, Awaited<ReturnType<typeof offerLine>>>(); // 메신저로 보낸 초대는 답이 늦게 온다. 여러 장을 함께 기다린다
@@ -81,31 +92,34 @@ export async function nearHost(o: HostOptions): Promise<NearHost> {
     if (over) return; const t = now(); for (const g of guests) g.cable.tick();
     const at = table.wakeTime(); if (at !== null && at <= t && !waking) { waking = true; void table.host.onWake().catch(fail).finally(() => { waking = false; }); }
   };
-  const quiet = (o.tick ?? ticker)(tick);
+  const quiet = (o.tick ?? ticker)(tick), door = hostDoor({ open: o.post ?? publicPost, ticket: { room, key }, make, opened: welcome, ready: yes => o.open?.(yes) });
   send({ type: 'join', v: PROTOCOL, ...link, device: o.device });
   return {
-    link, room, send, tick, pause: table.pause,
+    link, room, key, ticket: writeTicket({ room, key }), send, tick, pause: table.pause, wake: door.wake,
     call: async () => {
       const c = await offerLine(make, room, line => { calls.delete(c.id); welcome(line); }); calls.set(c.id, c);
       for (const old of calls.values()) { if (calls.size <= P.calls) break; calls.delete(old.id); old.close(); } return c.code;
     },
     answer: async text => { const a = unpack(text); if (!a || a.kind !== 'answer') return 'bad'; const c = calls.get(a.id); if (!c) return 'old'; try { await c.accept(a); return 'ok'; } catch { return 'old'; } },
-    stop: () => { over = true; quiet(); for (const c of calls.values()) c.close(); for (const g of guests) g.cable.close(); table.stop(); },
+    stop: () => { over = true; quiet(); door.close(); for (const c of calls.values()) c.close(); for (const g of guests) g.cable.close(); table.stop(); },
   };
 }
 
-export interface NearGuest { answer: string; send(c: ClientCommand | LiveUp | SignUp): void; tick(): void; stop(): void }
+/** answer: 방장에게 보여 줄 답. 링크로 들어가는 중이면 null */
+export interface NearGuest { answer: string | null; wake(): void; send(c: ClientCommand | LiveUp | SignUp): void; tick(): void; stop(): void }
 interface GuestOptions {
-  offer: string; name: string; device: string; pass: Pass | null; make?: MakeRtc; tick?: (f: () => void) => () => void;
+  /** 링크의 초대나, 손으로 잇는 QR의 글 */
+  offer: string; post?: OpenPost; name: string; device: string; pass: Pass | null; make?: MakeRtc; tick?: (f: () => void) => () => void;
   seated(p: Pass): void; message(m: ServerMessage): void; closed(r: CloseReason): void; online(yes: boolean): void; full(): void;
 }
 /** 방장의 QR이 우리 것이 아니면 null */
 export async function nearGuest(o: GuestOptions): Promise<NearGuest | null> {
-  const offer = unpack(o.offer); if (!offer || offer.kind !== 'offer') return null;
+  const ticket = readTicket(o.offer), offer = ticket ? null : unpack(o.offer); if (!ticket && offer?.kind !== 'offer') return null;
   const make = o.make ?? browserRtc; let pass = o.pass; const tell = (c: ClientCommand) => cable.send({ t: 'do', raw: JSON.stringify(c) });
   const enter = () => { if (pass) tell({ type: 'join', v: PROTOCOL, ...pass, device: o.device }); else cable.send({ t: 'hello', name: o.name, v: PROTOCOL }); };
-  const cable: Cable = new Cable({ make, room: offer.room, patient: false, on: {
-    up: () => { o.online(true); enter(); }, down: () => o.online(false), fast: raw => o.message(JSON.parse(raw) as LiveDown | SignDown),
+  let lost = 1; const door = ticket && guestDoor({ open: o.post ?? publicPost, ticket, make, opened: l => cable.use(l) });
+  const cable: Cable = new Cable({ make, room: (ticket ?? offer!).room, patient: false, on: {
+    up: () => { lost = 0; door?.rest(); o.online(true); enter(); }, down: () => { lost = Date.now(); o.online(false); }, fast: raw => o.message(JSON.parse(raw) as LiveDown | SignDown),
     message: m => {
       if (m.t === 'live') o.message(JSON.parse(m.raw) as LiveDown | SignDown); else if (m.t === 'seat') { pass = m.pass; o.seated(pass); enter(); } else if (m.t === 'full') o.full();
       else if (m.t === 'show') {
@@ -114,7 +128,8 @@ export async function nearGuest(o: GuestOptions): Promise<NearGuest | null> {
       }
     },
   } });
-  const line = await answerLine(make, offer, l => cable.use(l)); await line.go();
-  const quiet = (o.tick ?? ticker)(() => cable.tick()), stop = () => { quiet(); cable.close(); };
-  return { answer: line.code(), send: c => { if (c.type === 'live' || c.type === 'sign') cable.sendFast(JSON.stringify(c)); else tell(c); }, tick: () => cable.tick(), stop: () => { stop(); if (!cable.up) line.close(); } };
+  const line = offer && await answerLine(make, offer, l => cable.use(l)); await line?.go(); let over = false;
+  const tick = () => { cable.tick(); if (over || !door) return; if (!cable.up && lost && Date.now() - lost > P.againMs) door.knock(); door.tick(); };
+  const quiet = (o.tick ?? ticker)(tick), stop = () => { over = true; quiet(); door?.rest(); cable.close(); }; tick();
+  return { answer: line?.code() ?? null, wake: () => door?.wake(), send: c => { if (c.type === 'live' || c.type === 'sign') cable.sendFast(JSON.stringify(c)); else tell(c); }, tick, stop: () => { stop(); if (!cable.up) line?.close(); } };
 }

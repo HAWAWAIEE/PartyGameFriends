@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:f
 import { APP, LICENSE, SOURCE } from '../src/app/name.ts';
 import { arcadeStyles } from '../src/games/arcade/styles.ts';
 import { cardStyles } from '../src/games/card/styles.ts';
+import { policy } from '../src/core/policy/index.ts';
 import { notices } from './licenses.ts';
 
 const OUT = process.argv[2] ?? 'dist', read = (f: string) => readFileSync(f, 'utf8');   // 시험은 다른 폴더에 만든다. 켜 둔 서버가 보고 있는 파일을 건드리지 않게
@@ -21,7 +22,7 @@ const r = await build({
   alias: { crypto: './src/core/host/cloudflare/no-node-crypto.ts' }, define: { 'process.env.NODE_ENV': '"production"' }, plugins: [slim],
 });
 // 우리 파일만 실행하고, 다른 사이트가 이 화면을 품지 못하게 한다
-const only = ["default-src 'none'", "script-src 'self'", "connect-src 'self'", "img-src 'self' data:", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", 'font-src https://fonts.gstatic.com', "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"].join('; ');
+const only = ["default-src 'none'", "script-src 'self'", `connect-src 'self' ${policy.near.posts.map(u => new URL(u).origin).join(' ')}`, "img-src 'self' data:", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", 'font-src https://fonts.gstatic.com', "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"].join('; ');
 writeFileSync(`${OUT}/site/_headers`, `/*\n  Content-Security-Policy: ${only}\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n`);
 const css = ['src/core/client/style.css', ...cardStyles, ...arcadeStyles].map(read).join('\n'), said = notices(Object.keys(r.metafile.inputs));
 const page = read('src/app/index.html').replaceAll('{{APP}}', APP).replace('<!--licenses-->', () => `<script type="text/plain" id="licenses">\n${said.replaceAll('</script', '<\\/script')}</script>`);

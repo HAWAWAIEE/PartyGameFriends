@@ -2,9 +2,9 @@
 import jsQR from 'jsqr';
 import qrcode from 'qrcode-generator';
 
-let app = '';
+let app = '', web = '';
 /** 앱의 이름. 게임 파일의 이름과 초대 코드의 앞부분에 쓴다 */
-export const nameApp = (name: string) => { app = name; };
+export const nameApp = (name: string, at: string) => { app = name; web = at; };
 
 /** 인터넷에서 연 페이지인지, 받은 파일을 폰에서 바로 연 것인지 */
 export const online = () => /^https?:$/.test(location.protocol);
@@ -18,7 +18,7 @@ export const callInFile = () => document.querySelector<HTMLMetaElement>(`meta[na
 /** 초대를 담은 게임 파일. 친구가 열면 바로 참가 화면이 나온다 */
 function gameFile(code: string): File | null {
   if (!SOURCE) return null; const clean = SOURCE.replace(new RegExp(`<meta name="${CALL}"[^>]*>`), '');
-  return new File([clean.replace('<head>', `<head><meta name="${CALL}" content="#n${code}">`)], `${app}.html`, { type: 'text/html' });
+  return new File([clean.replace('<head>', `<head><meta name="${CALL}" content="#${code}">`)], `${app}.html`, { type: 'text/html' });
 }
 export async function copyText(t: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(t); return true; } catch { /* 파일로 연 페이지에서는 예전 방법으로 */ }
@@ -37,7 +37,11 @@ export async function sendGame(code: string): Promise<Sent> {
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove(); return 'saved'; } catch { return 'no'; }
 }
 export const hasFile = SOURCE !== null;
+/** 누르거나 폰 카메라로 찍으면 바로 들어오는 링크 */
+export const doorUrl = (ticket: string) => `${online() ? here() : web}#j${ticket}`;
 export const callUrl = (code: string) => `${here()}#n${code}`, answerUrl = (code: string) => `${here()}#a${code}`;
+/** 방장의 초대: 바로 들어오는 링크(j)거나, 손으로 잇는 QR(n) */
+export const ticketIn = (text: string) => text.trim().match(/#j([\w-]{27})(?:\s|$)/)?.[1] ?? codeIn(text, 'n');
 /** 읽은 글에서 우리 코드만 꺼낸다. n은 방장이 부르는 QR, a는 친구의 답 */
 export const codeIn = (text: string, kind: 'n' | 'a') => text.trim().match(new RegExp(`#${kind}([\\w-]{80,2000})(?:\\s|$)`))?.[1] ?? null;
 /** 폰끼리 이을 수 있는 페이지인지. 다른 페이지 안에 든 화면에서는 브라우저가 막는다 */
@@ -83,7 +87,12 @@ export async function readPhoto(photo: Blob): Promise<string | null> {
 const shoot = '<label class="shoot" id="shoot" hidden>QR 사진 찍기<input type="file" id="photo" accept="image/*" capture="environment" class="hidden-text"></label>';
 
 const paste = (form: string, id: string, label: string) => `<form class="paste" data-form="${form}"><input type="text" id="${id}" autocomplete="off" aria-label="${label}" placeholder="${label}"><button class="small">넣기</button></form>`;
-/** 방장이 친구를 부르는 창 */
+/** 방장이 친구를 부르는 창. 찍거나 누르면 바로 들어온다 */
+export const doorSheet = (ticket: string | null) => `<div class="shade" data-do="near-close"><div class="sheet calling" role="dialog" aria-modal="true" aria-label="친구 부르기"><header><h2>친구 부르기</h2><button class="quiet small" data-do="near-close">닫기</button></header>
+  <p id="near-say" role="status"></p><div id="door" class="qrbox">${ticket ? qr(doorUrl(ticket)) : '<span class="hint">QR을 만들고 있어요</span>'}</div>
+  <p class="hint">폰 카메라로 찍거나 링크를 누르면 바로 들어와요.</p><button class="go" data-do="door-send"${ticket ? '' : ' disabled'}>링크 보내기</button>
+  <button class="quiet" data-do="near-hand">안 들어와지면</button></div></div>`;
+/** 중계소가 안 될 때, 서로의 QR을 찍어서 손으로 잇는 창 */
 export const callSheet = () => `<div class="shade" data-do="near-close"><div class="sheet calling" role="dialog" aria-modal="true" aria-label="친구 부르기"><header><h2>친구 부르기</h2><button class="quiet small" data-do="near-close">닫기</button></header>
   <p id="near-say" role="status"></p>
   <section class="stackv"><strong>1. 초대를 보내요</strong><div id="qr" class="qrbox"><span class="hint">QR을 만들고 있어요</span></div>

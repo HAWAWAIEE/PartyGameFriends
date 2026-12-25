@@ -1,5 +1,6 @@
 // 진짜 화면 코드를 jsdom에서 돌린다. 버튼을 찾아 누르고, 보이는 글자로 확인한다.
 import { JSDOM, VirtualConsole } from 'jsdom';
+import { noMail } from './mailman.ts';
 import { wave } from '../src/core/screen/index.ts';
 import '../src/games/card/common/sounds.ts';
 import '../src/games/card/poker/screen/sounds.ts';
@@ -19,7 +20,7 @@ export function open(html: string, js: string, url: string, storage?: Record<str
   const played: string[] = [], RATE = 48000, long = Object.fromEntries(SOUNDS.map(k => [wave(k, RATE).length, k]));
   w.AudioContext = class { state = 'running'; sampleRate = RATE; destination = {}; createBuffer(_: number, n: number) { return { n, copyToChannel() {} }; } createBufferSource() { return { buffer: null as { n: number } | null, playbackRate: { value: 1 }, connect() {}, start() { played.push(long[this.buffer!.n]); } }; } };
   for (const [k, v] of Object.entries(storage ?? {})) w.localStorage.setItem(k, v);
-  Object.assign(w, extra); w.eval(js);
+  w.WebSocket = noMail(w.WebSocket as typeof WebSocket); Object.assign(w, extra); w.eval(js);
   const has = (what: string) => w.document.querySelector<HTMLElement>(`[data-do="${what}"]`);
   return {
     dom, errors, played, wrote, has, text: () => w.document.body.textContent!.replace(/\s+/g, ' '),

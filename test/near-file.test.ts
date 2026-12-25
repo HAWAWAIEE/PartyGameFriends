@@ -9,6 +9,7 @@ import { after, test } from 'node:test';
 import wrtc from '@roamhq/wrtc';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { sha256 } from '../src/core/host/sha256.ts';
+import { noMail } from './mailman.ts';
 import { choose, playOne, submit, until, type Browser } from './browser.ts';
 
 const all: { b: Browser; lines: RTCPeerConnection[] }[] = []; after(() => { for (const x of all) { x.b.close(); for (const l of x.lines) l.close(); } setTimeout(() => process.exit(), 300).unref(); });
@@ -37,7 +38,7 @@ function takePhoto(b: Browser, photo: Photo | null) {
 function openFile(html: string, share: How, url = ANDROID) {
   const errors: string[] = [], lines: RTCPeerConnection[] = [], sent: { text?: string; files?: File[] }[] = [], vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/Not implemented/.test(String(e))) errors.push(String(e)); });
   const dom = new JSDOM(html.replace(/<link rel="stylesheet"[^>]*>/g, ''), { url, runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) {
-    const x = w as unknown as Record<string, unknown>; x.TextEncoder = TextEncoder; x.structuredClone = structuredClone; x.Uint8Array = Uint8Array; x.Uint32Array = Uint32Array; Object.defineProperty(w, 'crypto', { value: { getRandomValues: webcrypto.getRandomValues.bind(webcrypto) } });
+    const x = w as unknown as Record<string, unknown>; x.TextEncoder = TextEncoder; x.TextDecoder = TextDecoder; x.WebSocket = noMail(w.WebSocket as unknown as typeof WebSocket); x.structuredClone = structuredClone; x.Uint8Array = Uint8Array; x.Uint32Array = Uint32Array; Object.defineProperty(w, 'crypto', { value: { getRandomValues: webcrypto.getRandomValues.bind(webcrypto) } });
     x.RTCPeerConnection = function (o: RTCConfiguration) { const pc = new wrtc.RTCPeerConnection(o) as RTCPeerConnection; lines.push(pc); return pc; }; x.createImageBitmap = async (p: Photo | string) => { if (typeof p === 'string') throw new Error('그림이 아님'); return { ...p, close() {} }; }; w.HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) { return pen(this); } as never; (w.HTMLElement.prototype as unknown as { animate: unknown }).animate = () => ({});
     if (share === 'share') { Object.defineProperty(w.navigator, 'share', { value: async (d: object) => { sent.push(d); } }); Object.defineProperty(w.navigator, 'canShare', { value: () => true }); }
     if (share === 'none') w.document.execCommand = () => { sent.push({ text: w.document.querySelector('textarea')!.value }); return true; };
