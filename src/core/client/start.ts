@@ -8,7 +8,7 @@ export type Step = 'mode' | 'friends' | 'near' | 'far' | 'join' | 'server' | 'op
 export interface StartState extends Setup {
   step: Step; friends: boolean;
   near: boolean;                                      // 같은 와이파이 방을 고름
-  canNear: boolean; nearSaved: boolean;               // 폰끼리 이을 수 있는 페이지인지, 내가 만들던 방이 있는지
+  canNear: boolean; app: boolean; nearSaved: boolean;               // 폰끼리 이을 수 있는 페이지인지, 내가 만들던 방이 있는지
   editing: boolean;                                   // 마지막 화면에서 한 줄만 고치러 온 중
   before: boolean;                                    // 지난번에 고른 설정이 있음
   solo: boolean;                                      // 하던 판이 있음
@@ -71,7 +71,7 @@ type Page = [title: string, hint: string, body: string];
 const ASK: Record<Exclude<Step, 'mode' | `ask:${string}`>, (s: StartState, l: Look) => Page> = {
   friends: () => ['멀티플레이', '', tiles([tile('friends', 'far', '멀리 있는 친구들과 플레이'), tile('friends', 'near', '가까이 있는 친구들과 플레이')])],
   near: s => ['가까이 있는 친구들과 플레이', s.canNear ? '모두 같은 와이파이에 연결해 주세요.' : '여기서는 안 돼요. 게임 파일을 폰에 받아 크롬으로 열어 주세요.', (s.canNear && s.nearSaved ? '<button class="go" data-do="near-resume">하던 방 이어서 열기</button>' : '')
-    + tiles([tile('near', 'make', MAKE, '', null, !s.canNear), tile('near', 'join', JOIN, '', null, !s.canNear)])],
+    + tiles([tile('near', 'make', MAKE, '', null, !s.canNear)].concat(s.app ? [] : [tile('near', 'join', JOIN, '', null, !s.canNear)]))],
   far: s => ['멀리 있는 친구들과 플레이', '', tiles([
     tile('far', 'make', MAKE, !s.server ? '아직 준비 중이에요' : s.server.rooms === 'closed' ? '방장 암호를 먼저 정해야 해요' : '', null, !s.server || s.server.rooms === 'closed'), tile('far', 'join', JOIN)])
     + (s.back ? '<button class="quiet" data-do="rejoin">아까 그 방으로 돌아가기</button>' : '')],

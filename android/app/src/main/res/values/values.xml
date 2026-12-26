@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app">PartyGameFriends</string>
+  <string name="room">방이 열려 있어요</string>
+  <color name="felt">#2B0F19</color>
+  <style name="Game" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/felt</item>
+    <item name="android:statusBarColor">@color/felt</item>
+    <item name="android:navigationBarColor">@color/felt</item>
+  </style>
+</resources>

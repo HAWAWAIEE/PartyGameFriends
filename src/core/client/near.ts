@@ -40,6 +40,8 @@ export const hasFile = SOURCE !== null;
 export const callUrl = (code: string) => `${here()}#n${code}`, answerUrl = (code: string) => `${here()}#a${code}`;
 /** 읽은 글에서 우리 코드만 꺼낸다. n은 방장이 부르는 QR, a는 친구의 답 */
 export const codeIn = (text: string, kind: 'n' | 'a') => text.trim().match(new RegExp(`#${kind}([\\w-]{80,2000})(?:\\s|$)`))?.[1] ?? null;
+/** 방장 폰의 서버에서 받은 화면이면 그 방의 번호 */
+export const roomInPage = () => online() ? callInFile().match(/^#w([0-9a-f]{8})$/)?.[1] ?? null : null;
 /** 폰끼리 이을 수 있는 페이지인지. 다른 페이지 안에 든 화면에서는 브라우저가 막는다 */
 export const nearPossible = () => typeof RTCPeerConnection !== 'undefined' && window.self === window.top && !('claude' in window);
 
@@ -90,10 +92,13 @@ export const callSheet = () => `<div class="shade" data-do="near-close"><div cla
     <p class="hint">${online() ? '친구가 폰 카메라로 찍으면 돼요.' : '친구는 게임에서 방에 입장하기를 누르고 찍어요.'}</p>
     <div class="row">${hasFile ? '<button class="go" data-do="near-file">게임 파일 보내기</button>' : ''}<button class="${hasFile ? '' : 'go'}" data-do="near-send">${online() ? '링크 보내기' : '초대 코드 보내기'}</button></div></section>
   <section class="stackv"><strong>2. 친구 화면의 QR을 찍어요</strong><video id="cam" playsinline muted></video>${shoot}${paste('near-answer', 'near-text', '메신저로 받은 답 붙여 넣기')}</section></div></div>`;
+/** 앱으로 켠 방장이 친구를 부르는 창. 친구는 찍기만 하면 된다 */
+export const phoneSheet = (url: string | null) => `<div class="shade" data-do="near-close"><div class="sheet calling" role="dialog" aria-modal="true" aria-label="친구 부르기"><header><h2>친구 부르기</h2><button class="quiet small" data-do="near-close">닫기</button></header>
+  ${url ? `<div class="qrbox">${qr(url)}</div><p class="hint">같은 와이파이에서 폰 카메라로 찍으면 들어와요.</p><div class="link">${url.replace('http://', '')}</div><button class="go" data-do="phone-share">링크 보내기</button>` : '<p>와이파이에 연결하거나 핫스팟을 켜면 QR이 나와요.</p>'}</div></div>`;
 /** 친구 화면: 방장에게 보여 줄 답 */
 export const answerPage = (name: string | null, code: string) => `<div class="home ask-one"><header><button class="quiet small" data-do="gohome">뒤로</button></header><h2>방장에게 이 QR을 보여 주세요</h2>
   <div class="qrbox">${qr(answerUrl(code))}</div>
   <button class="go" data-do="near-reply">메신저로 답 보내기</button>${name === null ? '' : `<button class="quiet" data-do="near-name">내 이름: ${name}, 바꾸기</button>`}</div>`;
 /** 친구가 이 페이지 안에서 방장의 QR을 찍는 화면 */
 export const scanPage = (say: string) => `<div class="home ask-one"><header><button class="quiet small" data-do="near-back">뒤로</button></header><h2>방장 화면의 QR을 찍으세요</h2><p id="near-say" role="status">${say}</p><video id="cam" playsinline muted></video>${shoot}${paste('near-call', 'near-text', '메신저로 받은 초대 붙여 넣기')}</div>`;
-export const lostSheet = `<div class="shade"><div class="sheet" role="dialog" aria-modal="true" aria-label="연결 끊김"><header><h2>연결이 끊겼어요</h2></header><p>자리와 칩은 그대로 있어요. 저절로 이어지면 이 창이 닫혀요. 안 이어지면 방장 화면의 QR을 다시 찍어 주세요.</p><button class="go" data-do="near-scan">방장 QR 찍기</button></div></div>`;
+export const lostSheet = (byPhone: boolean) => byPhone ? `<div class="shade"><div class="sheet" role="dialog" aria-modal="true" aria-label="연결 끊김"><header><h2>연결이 끊겼어요</h2></header><p>자리는 그대로 있어요. 방장 폰과 같은 와이파이면 저절로 이어져요.</p></div></div>` : `<div class="shade"><div class="sheet" role="dialog" aria-modal="true" aria-label="연결 끊김"><header><h2>연결이 끊겼어요</h2></header><p>자리와 칩은 그대로 있어요. 저절로 이어지면 이 창이 닫혀요. 안 이어지면 방장 화면의 QR을 다시 찍어 주세요.</p><button class="go" data-do="near-scan">방장 QR 찍기</button></div></div>`;

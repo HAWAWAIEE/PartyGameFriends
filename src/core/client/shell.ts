@@ -2,8 +2,9 @@
 import type { ClientCommand, HostAction, Level, ServerMessage } from '../contracts/index.ts';
 import { policy } from '../policy/index.ts';
 import { ring, setSound, svgIcon, useShelf, store, wake, type GameScreen, type Playing, type Shown } from '../screen/index.ts';
-import { createRoom, forgetNear, joinNear, knowsNear, nearSaved, openNear, openRoom, openSolo, serverInfo, soloSaved, type Channel, type Link, type NearRoom } from './channel.ts';
-import { answerPage, answerUrl, callInFile, callSheet, callUrl, codeIn, lostSheet, nameApp, nearPossible, qr, scan, readPhoto, scanPage, sendGame, sendText } from './near.ts';
+import { byPhone as viaPhone, createRoom, forgetNear, joinNear, knowsNear, nearSaved, openNear, openRoom, openSolo, serverInfo, soloSaved, type Channel, type Link, type NearRoom } from './channel.ts';
+import { answerPage, answerUrl, callInFile, callSheet, callUrl, codeIn, lostSheet, nameApp, nearPossible, qr, scan, readPhoto, scanPage, sendGame, sendText, phoneSheet, roomInPage } from './near.ts';
+import { address, inApp, shareText } from './phone.ts';
 import { LiveLink } from './live.ts';
 import { SignLink } from './signs.ts';
 import { logicOf, roomOf, screenOf, tidy, type Setup, type Shelf } from './setup.ts';
@@ -20,7 +21,7 @@ export function runApp(o: App) {
 useShelf(o.storage); nameApp(o.name);
 const app = document.getElementById('app')!, live = document.getElementById('live')!, { shelf } = o, look: Look = { shelf, app: o.name, art: o.art }, message = (title: string, text: string, button: [string, string] | null) => plain(o.art, title, text, button);
 const prefs = store.json<Partial<Setup>>('prefs');
-let first: StartState = { step: 'mode', friends: false, near: false, canNear: nearPossible(), nearSaved: false, editing: false, before: prefs !== null, solo: false, server: null, back: null, address: store.get('server') ?? '', link: '', error: '', busy: false, ...tidy(shelf, prefs) };
+let first: StartState = { step: 'mode', friends: false, near: false, canNear: inApp || nearPossible(), app: inApp, nearSaved: false, editing: false, before: prefs !== null, solo: false, server: null, back: null, address: store.get('server') ?? '', link: '', error: '', busy: false, ...tidy(shelf, prefs) };
 const menuState: MenuState = { links: {}, mine: '', opened: null, canShare: typeof navigator.share === 'function', confirm: null };
 let channel: Channel | null = null, screen: Screen | null = null, before: Shown<unknown>['before'] = null, clockOffset = 0, solo = false, online = true, sheet: 'menu' | 'help' | 'near' | 'lost' | null = null, near: NearRoom | null = null, guesting: { code: string; copy: string } | null = null, camera: (() => void) | null = null, roomId = '', turnKey = '', invited: { link: Link; roomId: string } | null = null;
 /** 지금 테이블을 그리는 게임 */
@@ -74,9 +75,9 @@ function announce(p: Shown<unknown>, ms: number) {
 const helpSheet = (p: Shown<unknown>) => `<div class="shade" data-do="close"><div class="sheet help" role="dialog" aria-modal="true" aria-label="도움말"><header><h2>도움말</h2>${p.room.phase === 'playing' && p.room.me !== null && !p.room.turn!.live && p.room.turn!.seats.includes(p.room.me) ? '<span class="yours">내 차례예요</span>' : ''}<button class="quiet small" data-do="close">닫기</button></header>${stage!.game.help(p)}</div></div>`;
 function drawMenu() {
   const typed = (document.getElementById('guest') as HTMLInputElement | null)?.value ?? '', focused = document.activeElement?.id === 'guest', top = document.querySelector('.sheet')?.scrollTop ?? 0;
-  const html = !screen || !sheet ? '' : sheet === 'help' ? helpSheet(shown(screen)) : sheet === 'near' ? callSheet() : sheet === 'lost' ? lostSheet : menu(shelf, shown(screen), menuState, solo ? 'solo' : near || guesting ? 'near' : 'far');
+  const html = !screen || !sheet ? '' : sheet === 'help' ? helpSheet(shown(screen)) : sheet === 'near' ? inApp ? phoneSheet(address()) : callSheet() : sheet === 'lost' ? lostSheet(!!guesting && viaPhone(guesting.code)) : menu(shelf, shown(screen), menuState, solo ? 'solo' : near || guesting ? 'near' : 'far');
   if (drawn.get('over') === html) return;
-  put('over', html); if (sheet === 'near') void callFriend(); else noCamera();
+  put('over', html); if (sheet === 'near' && !inApp) void callFriend(); else noCamera();
   const input = document.getElementById('guest') as HTMLInputElement | null; if (input) { input.value = typed; if (focused) input.focus(); }
   const opened = document.querySelector('.sheet'); if (opened) opened.scrollTop = top;
 }
@@ -164,7 +165,7 @@ async function photoTaken(input: HTMLInputElement) {
 }
 async function startNear(fresh: boolean) {
   solo = false; online = true; if (fresh) remember(); seenHost = false; known.clear();
-  channel = near = await openNear(shelf.logics, handlers, fresh ? setup() : null, () => { nearSay('들어왔어요. 다음 친구도 이 QR을 찍으면 돼요.'); void newCall(); }); sheet = 'near'; draw();
+  channel = near = await openNear(shelf.logics, handlers, fresh ? setup() : null, () => { if (inApp) return; nearSay('들어왔어요. 다음 친구도 이 QR을 찍으면 돼요.'); void newCall(); }); sheet = 'near'; draw();
 }
 /** 지금 QR에 나온 초대. 아직 아무도 안 쓴 것 */
 let calling = '';
@@ -192,8 +193,9 @@ async function scanCall(say = '') {
 async function joinCall(code: string, rename = false) {
   channel?.stop(); channel = near = null; screen = null; sheet = null; solo = false; online = true; guesting = { code, copy: '' }; first.friends = first.near = true;
   if (rename || (!first.name && !knowsNear(code))) return page(`<div class="home ask-one"><h2>내 이름은요?</h2><form class="stackv" data-form="near-name"><input type="text" id="name" maxlength="12" autocomplete="nickname" aria-label="내 이름" value="${esc(first.name)}" placeholder="테이블에서 쓸 이름"><button class="go">다음</button></form></div>`);
-  page(message('잠시만요', '방장에게 보여 줄 QR을 만들고 있어요.', null)); const g = await joinNear(handlers, code, first.name || '친구').catch(() => null);
+  page(message('잠시만요', '방에 들어갈 준비를 하고 있어요.', null)); const g = await joinNear(handlers, code, first.name || '친구').catch(() => null);
   if (!g) return page(message('QR을 읽지 못했어요', '방장 화면의 QR을 다시 찍어 주세요.', ['near-scan', 'QR 찍기']));
+  if (viaPhone(code)) { channel = g; return page(message('들어가는 중', '방장 폰에 연결하고 있어요.', null)); }
   channel = g; guesting.copy = answerUrl(g.answer); page(answerPage(knowsNear(code) ? null : esc(first.name || '친구'), g.answer));
 }
 const typed = (id: string) => (document.getElementById(id) as HTMLInputElement).value.trim();
@@ -207,7 +209,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   size: el => host({ do: 'setSize', size: +el.dataset.k! }),
   'near-make': () => { if (!first.name) return showStart({ ...goTo(first, 'name'), editing: true, error: '친구들이 알아볼 이름을 적어 주세요.' }); void startNear(true); }, 'near-resume': () => void startNear(false),
   'near-open': () => { sheet = 'near'; draw(); }, 'near-close': () => { sheet = null; noCamera(); draw(); }, 'near-scan': () => void scanCall(),
-  'near-name': () => { void joinCall(guesting!.code, true); },
+  'near-name': () => { void joinCall(guesting!.code, true); }, 'phone-share': () => { const url = address(); if (url) shareText(`같은 와이파이에서 게임하자!\n${url}`); },
   'near-send': () => void sendCall(() => sendText(o.name, '같은 와이파이에서 게임하자!', callUrl(calling))), 'near-file': () => void sendCall(() => sendGame(calling)),
   'near-reply': async () => { const r = await sendText(o.name, '방장이 이 답을 게임에 붙여 넣으면 들어가요', guesting!.copy); toast(r === 'copied' ? '복사했어요. 방장에게 메신저로 보내 주세요' : r === 'sent' ? '보냈어요. 이 화면을 켜 두세요' : '보내지 못했어요. 방장에게 QR을 보여 주세요'); },
   solo: () => void startSolo(true), resume: () => void startSolo(false),
@@ -269,7 +271,10 @@ let opened = false;
 const wire = (() => { try { return new BroadcastChannel(o.storage + 'answers'); } catch { return null; } })();
 wire?.addEventListener('message', e => { const code = typeof e.data?.answer === 'string' ? e.data.answer as string : null; if (code && near) void near.answer(code).then(r => { if (r === 'ok') wire.postMessage({ took: code }); }); });
 const passOn = (code: string) => new Promise<boolean>(done => { if (!wire) return done(false); const t = setTimeout(() => done(false), 1500); wire.addEventListener('message', e => { if (e.data?.took === code) { clearTimeout(t); done(true); } }); wire.postMessage({ answer: code }); });
+// 와이파이가 바뀌면 부르는 창의 QR도 따라 바뀐다
+if (inApp) setInterval(() => { if (sheet === 'near') drawMenu(); }, 2000);
 async function boot() {
+  const room = roomInPage(); if (room && !opened) { opened = true; return joinCall(room); }
   const called = codeIn(location.hash, 'n') ?? (opened ? null : codeIn(callInFile(), 'n')), answered = codeIn(location.hash, 'a'); opened = true;
   if (called || answered) {
     if (location.hash) history.replaceState(null, '', location.pathname); void serverInfo().then(s => { first.server = s; });
