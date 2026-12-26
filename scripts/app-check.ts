@@ -30,12 +30,6 @@ await run(`document.querySelector('[data-do=near-close]')?.click(); window.__b =
 await until(() => { for (const b of friends) playOne(b, Math.random); return friends.every(b => round(b) >= 3); }, 90_000, '세 판'); console.log('함께', round(friends[0]), '번째 판'); shot('3-game'); assert.ok(friends[0].text().includes('방장') && friends[0].text().includes('서연'));
 // 방장이 다른 앱을 보고, 화면까지 꺼도 방은 돈다
 const watch = async (what: string, ms: number) => { const from = round(friends[0]), end = Date.now() + ms; let cut = 0; while (Date.now() < end) { for (const b of friends) { playOne(b, Math.random); if (cutOff(b)) cut++; } await sleep(50); } const more = round(friends[0]) - from; console.log(what, cut ? '끊김' : '안 끊김', '넘어간 판', more); return { cut, more }; };
-// 임시: 뒤로 갔을 때 무엇이 멈추는지 본다
-const svc = () => adb('shell', 'dumpsys', 'activity', 'services', APP).split('\n').filter(l => /ServiceRecord|oreground|startRequested|createTime/.test(l)).map(l => l.trim()).join(' | ');
-const proc = () => adb('shell', 'dumpsys', 'activity', 'processes', APP).split('\n').filter(l => /isFrozen|frozen|curProcState|oom adj|curAdj|state: cur/i.test(l)).map(l => l.trim()).slice(0, 12).join(' | ');
-console.log('앞에 있을 때', svc(), '\n', proc()); await run(`window.__n = [0, 0, 0]; setInterval(() => __n[0]++, 250); const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),250)']))); w.onmessage = () => __n[1]++; document.addEventListener('visibilitychange', () => __n[2]++); 0`);
-adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); for (let i = 0; i < 6; i++) { await sleep(5000); const r = await Promise.race([run<string>('JSON.stringify([document.hidden, __n])'), sleep(3000).then(() => '대답 없음')]); console.log(`뒤로 ${(i + 1) * 5}초`, r, friends.map(b => [round(b), cutOff(b), b.text().slice(0, 60)]).join(' / ')); if (i === 1 || i === 5) console.log(svc(), '\n', proc()); }
-console.log(adb('logcat', '-d').split('\n').filter(l => /partygamefriends|freez|chromium/i.test(l)).slice(-30).map(l => l.slice(0, 260)).join('\n')); process.exit(1);
 adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); const home = await watch('다른 앱 45초:', 45_000); console.log(adb('shell', 'dumpsys', 'activity', 'services', APP).match(/isForeground=\S+/)?.[0]);
 adb('shell', 'input', 'keyevent', 'KEYCODE_SLEEP'); await watch('화면 끔 45초:', 45_000); adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP'); adb('shell', 'wm', 'dismiss-keyguard'); adb('shell', 'am', 'start', '-n', `${APP}/.MainActivity`); await sleep(2000); shot('4-back');
 // 앱을 완전히 껐다 켜면 하던 방을 이어서 연다
