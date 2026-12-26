@@ -1,6 +1,6 @@
 {
   "name": "partygamefriends",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "author": "HAWAWAIEE",
@@ -34,6 +34,7 @@
     "check": "tsc -p . && tsc -p tsconfig.worker.json",
     "test": "node --test test/*.test.ts",
     "build": "node scripts/build.ts",
+    "app": "npm run build && bash android/build.sh",
     "dev": "npm run build && wrangler dev --var LOCAL_OPEN:yes",
     "deploy": "npm run build && wrangler deploy",
     "test:near": "node --test test/near.test.ts test/near-screen.test.ts test/near-file.test.ts",

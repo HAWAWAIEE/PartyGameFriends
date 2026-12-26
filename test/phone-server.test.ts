@@ -13,7 +13,7 @@ import { choose, open, playOne, submit, until, type Browser } from './browser.ts
 
 const skip = spawnSync('javac', ['-version']).status === 0 ? false : 'JDK가 없다', out = mkdtempSync(join(tmpdir(), 'pf-')), all: Browser[] = [], servers: ChildProcess[] = [];
 const split = (whole: string) => { const at = whole.lastIndexOf('<script>'), end = whole.indexOf('</script>', at); return [whole.slice(0, at) + whole.slice(end + 9), whole.slice(at + 8, end)] as const; };
-before(() => { if (skip) return; execSync(`node scripts/build.ts ${out}/game`); execSync(`javac -encoding UTF-8 -d ${out}/java test/java/LanHarness.java android/app/src/main/java/com/hawawaiee/partygamefriends/LanServer.java`, { stdio: 'pipe' }); });
+before(() => { if (skip) return; execSync(`node scripts/build.ts ${out}/game`); execSync(`javac -encoding UTF-8 -d ${out}/java test/java/LanHarness.java android/src/java/com/hawawaiee/partygamefriends/LanServer.java`, { stdio: 'pipe' }); });
 after(() => { for (const b of all) b.close(); for (const s of servers) s.kill(); setTimeout(() => process.exit(), 300).unref(); });
 const doc = (b: Browser) => b.dom.window.document, round = (b: Browser) => +(b.text().match(/([\d,]+)번째 판/)?.[1] ?? 0), pods = (b: Browser) => [...doc(b).querySelectorAll('.pod .name span')].map(x => x.textContent), kept = (b: Browser) => Object.fromEntries(Object.entries({ ...b.dom.window.localStorage })) as Record<string, string>;
 
