@@ -3,6 +3,7 @@ package com.hawawaiee.partygamefriends;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -29,6 +30,7 @@ public final class MainActivity extends Activity {
     web = new WebView(this); web.setBackgroundColor(Color.rgb(0x2b, 0x0f, 0x19)); setContentView(web);
     WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setTextZoom(100);
     web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false); // 다른 앱을 잠깐 봐도 방이 계속 돈다
+    if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true); // 시험용으로 만들었을 때만
     web.addJavascriptInterface(new Phone(), "PhoneServer");
     web.setWebViewClient(new WebViewClient() {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {

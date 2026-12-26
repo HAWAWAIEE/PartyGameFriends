@@ -18,3 +18,27 @@ jobs:
       - run: bash android/build.sh
       - uses: actions/upload-artifact@v4
         with: { name: PartyGameFriends, path: dist/PartyGameFriends.apk, if-no-files-found: error }
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci && npm run build && CHECK=1 bash android/build.sh
+      - name: 가상 기기 켜기
+        run: |
+          sudo chmod 666 /dev/kvm; export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          yes | sdkmanager --install emulator platform-tools 'system-images;android-34;google_apis;x86_64' > /tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; exit 1; }
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME"; echo no | avdmanager create avd -n t -k 'system-images;android-34;google_apis;x86_64' -d pixel_5
+          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > /tmp/emu.log 2>&1 &
+          timeout 300 adb wait-for-device; for i in $(seq 1 150); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done; adb shell getprop sys.boot_completed
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - run: node scripts/app-check.ts
+      - if: failure()
+        run: adb logcat -d | grep -E 'AndroidRuntime|chromium.*(Error|error)|RoomService' | tail -30 || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: screens, path: dist/shots, if-no-files-found: ignore }
